@@ -50,8 +50,51 @@ async function startServer() {
         return res.status(400).json({ error: 'Missing imageBase64 data in request body.' });
       }
 
-      // Clean base64 string if data URL prefix exists
-      const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+      // Robustly clean base64 string or convert SVG data URL / URL-encoded data URI to base64
+      let cleanBase64 = imageBase64;
+      let finalMimeType = mimeType;
+
+      if (typeof imageBase64 === 'string') {
+        if (imageBase64.startsWith('data:image/svg+xml')) {
+          if (imageBase64.includes(';base64,')) {
+            cleanBase64 = imageBase64.split(';base64,')[1];
+            finalMimeType = 'image/svg+xml';
+          } else {
+            const commaIndex = imageBase64.indexOf(',');
+            const svgEncoded = commaIndex !== -1 ? imageBase64.substring(commaIndex + 1) : imageBase64;
+            try {
+              const svgString = decodeURIComponent(svgEncoded);
+              cleanBase64 = Buffer.from(svgString, 'utf-8').toString('base64');
+              finalMimeType = 'image/svg+xml';
+            } catch (e) {
+              cleanBase64 = Buffer.from(svgEncoded, 'utf-8').toString('base64');
+              finalMimeType = 'image/svg+xml';
+            }
+          }
+        } else if (imageBase64.includes(';base64,')) {
+          const parts = imageBase64.split(';base64,');
+          cleanBase64 = parts[1];
+          const mimeMatch = parts[0].match(/data:([^;]+)/);
+          if (mimeMatch) {
+            finalMimeType = mimeMatch[1];
+          }
+        } else if (imageBase64.startsWith('data:')) {
+          const commaIndex = imageBase64.indexOf(',');
+          if (commaIndex !== -1) {
+            const header = imageBase64.substring(0, commaIndex);
+            const dataPart = imageBase64.substring(commaIndex + 1);
+            const mimeMatch = header.match(/data:([^;]+)/);
+            if (mimeMatch) {
+              finalMimeType = mimeMatch[1];
+            }
+            if (header.includes('base64')) {
+              cleanBase64 = dataPart;
+            } else {
+              cleanBase64 = Buffer.from(decodeURIComponent(dataPart), 'utf-8').toString('base64');
+            }
+          }
+        }
+      }
 
       if (!ai) {
         // Fallback response with procedural parameters if no API key is provided
@@ -131,7 +174,7 @@ Return a valid JSON object matching the requested schema:
           parts: [
             {
               inlineData: {
-                mimeType,
+                mimeType: finalMimeType,
                 data: cleanBase64,
               },
             },
