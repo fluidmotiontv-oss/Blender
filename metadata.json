@@ -1,0 +1,6 @@
+{
+  "name": "Blender 3D AI Studio - 2D Photo to 3D OBJ & STL",
+  "description": "Blender-inspired DCC studio that turns 2D photos into watertight 3D models with AI volumetric reconstruction, multi-pass compositing, 3D printing analysis, and OBJ/STL export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
